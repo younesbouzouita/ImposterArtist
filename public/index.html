@@ -11,7 +11,7 @@
 <link rel="icon" type="image/webp" href="img/ui/icon.webp"><link rel="apple-touch-icon" href="img/ui/icon.png">
 <link rel="preload" href="fonts/ElMessiri.woff" as="font" type="font/woff" crossorigin>
 <link rel="preload" href="fonts/Cairo.woff" as="font" type="font/woff" crossorigin>
-<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/landscape.css" media="(min-aspect-ratio: 11/8)">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -42,12 +42,14 @@
   <button class="btn big shine" id="introBtn" hidden>اضغط للعب</button>
 </div>
 
+<div id="rotate"><div class="rt-ph"></div><b>أدِر هاتفك أفقيًا</b><span>اللعبة أجمل بالوضع الأفقي</span><button class="btn sm ghost" id="rotSkip">متابعة عموديًا</button></div>
 <div id="app">
   <!-- الشريط العلوي -->
   <header id="topbar" hidden>
     <button class="chip" id="tbCode" title="انسخ رابط الغرفة"><svg class="ic"><use href="#i-key"/></svg> <b id="tbCodeTxt">0000</b></button>
     <span class="chip soft" id="tbRound"></span>
     <span class="grow"></span>
+    <div id="voiceDock" hidden></div>
     <div id="timer" class="tmr" hidden>
       <svg viewBox="0 0 40 40"><circle class="bgc" cx="20" cy="20" r="17"/><circle class="fg" id="tmrArc" cx="20" cy="20" r="17"/></svg>
       <b id="tmrTxt">0</b>

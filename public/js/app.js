@@ -125,6 +125,7 @@ function render() {
   ({ lobby: rLobby, roles: rRoles, draw: rDraw, discuss: rDiscuss, vote: rVote, reveal: rReveal, guess: rGuess, result: rResult, final: rFinal })[ph]();
   paintAvatarsState();
   updateMicBtn();
+  renderVoiceDock();
 }
 
 /* ── مكوّنات مشتركة ── */
@@ -526,7 +527,7 @@ async function voiceJoin() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.RTCPeerConnection) { toast('متصفحك لا يدعم الصوت المباشر'); return; }
   try { Voice.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
   catch (e) { toast('لم يُسمح بالوصول إلى الميكروفون'); return; }
-  Voice.joined = true; Voice.muted = false; watch(myId, Voice.stream); applyMicState();
+  Voice.joined = true; Voice.muted = false; watch(myId, Voice.stream); applyMicState(); renderVoiceDock();
   send({ t: 'voice', on: true }); updateMicBtn(); toast('انضممت إلى الدردشة الصوتية');
 }
 function voiceLeave() {
@@ -614,6 +615,15 @@ setInterval(() => {
   const a = [...next].sort().join(), b = [...Voice.speaking].sort().join();
   if (a !== b) { Voice.speaking = next; paintAvatarsState(); }
 }, 140);
+function renderVoiceDock() {
+  const d = $('#voiceDock'); if (!d) return;
+  if (!S) { d.hidden = true; return; }
+  const vp = S.players.filter(p => p.voice || (p.id === myId && Voice.joined));
+  d.hidden = false;
+  const av = vp.map(p => avHtml(p, { size: 28 })).join('');
+  setHtml(d, `<span class="vd-t">🎙 صوت ${vp.length ? ar(vp.length) : ''}</span>${av}${Voice.joined ? '' : '<button class="vd-j" id="vdJoin">انضم</button>'}`);
+  paintAvatarsState();
+}
 function paintAvatarsState() {
   $$('.av[data-pid]').forEach(el => el.classList.toggle('speaking', Voice.speaking.has(el.dataset.pid)));
 }
@@ -623,8 +633,14 @@ function leaveCleanup() { voiceLeave(); selVote = null; strokes = []; lives = {}
 function shareLink() { return location.origin + '/?r=' + (S ? S.code : ''); }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { const i = document.createElement('input'); i.value = t; document.body.appendChild(i); i.select(); try { document.execCommand('copy'); } catch (x) { /* */ } i.remove(); return true; } }
 
+function centerAv(smooth) {
+  const p = $('#avPick'), s = p && $('.sel', p); if (!s) return;
+  const left = s.offsetLeft - (p.clientWidth - s.offsetWidth) / 2;
+  p.scrollTo({ left: left - (p.offsetLeft ? 0 : 0), behavior: smooth ? 'smooth' : 'auto' });
+}
 function buildAvPick() {
   $('#avPick').innerHTML = Array.from({ length: 8 }, (_, i) => `<button data-a="${i}" class="${i === profile.avatar ? 'sel' : ''}" aria-label="شخصية ${i + 1}"><div class="av" style="--c:${COLORS[i]}"><div class="im"><img src="img/av${i}.png" alt=""></div></div></button>`).join('');
+  requestAnimationFrame(() => centerAv(false));
 }
 function getProfile() {
   const name = $('#inName').value.trim().slice(0, 14); profile.name = name; store.set('name', name); store.set('avatar', profile.avatar);
@@ -644,6 +660,7 @@ function runIntro() {
   $('#introBtn').onclick = () => { Snd.init(); Snd.startAmbient(); Snd.play('chime', { vol: .5 }); $('#intro').classList.add('out'); setTimeout(() => { $('#intro').hidden = true; }, 800); };
 }
 function init() {
+  document.addEventListener('click', e => { if (e.target.closest('#vdJoin')) voiceToggle(); if (e.target.closest('#rotSkip')) $('#rotate').classList.add('skip'); });
   buildAvPick(); $('#inName').value = profile.name;
   const q = new URLSearchParams(location.search).get('r'); if (q && /^\d{4}$/.test(q)) $('#inCode').value = q;
   runIntro();
@@ -656,7 +673,7 @@ function init() {
     if (b.closest('#reactBar') || b.classList.contains('seat')) return;
     Snd.play('click');
   });
-  $('#avPick').onclick = e => { const b = e.target.closest('button'); if (!b) return; profile.avatar = +b.dataset.a; $$('#avPick button').forEach(x => x.classList.toggle('sel', x === b)); };
+  $('#avPick').onclick = e => { const b = e.target.closest('button'); if (!b) return; profile.avatar = +b.dataset.a; $$('#avPick button').forEach(x => x.classList.toggle('sel', x === b)); centerAv(true); try { Snd.play('click2'); } catch (e) { /* */ } };
   $('#btnCreate').onclick = () => { const p = getProfile(); send({ t: 'create', name: p.name, avatar: p.avatar }); };
   $('#btnJoin').onclick = joinNow; $('#inCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinNow(); });
   function joinNow() { const code = $('#inCode').value.trim(); if (!/^\d{4}$/.test(code)) return toast('اكتب كود الغرفة (4 أرقام)'); const p = getProfile(); send({ t: 'join', code, name: p.name, avatar: p.avatar }); }

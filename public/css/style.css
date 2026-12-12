@@ -410,3 +410,27 @@ button.seat:active{transform:translate(-50%,-50%) scale(.92)}
 .btn,.btn.ghost,.btn.danger,.btn.green,.btn.sm,.btn.big{background:none!important;box-shadow:none!important}
 .rcBack{padding-bottom:3%}
 .hero{padding-top:14px}
+
+#voiceDock{display:none}
+@media (min-aspect-ratio:11/8){#voiceDock:not([hidden]){display:flex}}
+#rotate{display:none;position:fixed;inset:0;z-index:200;background:radial-gradient(80% 60% at 50% 40%,#16204a,#05070f);flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px}
+#rotate b{font-family:var(--fd);font-size:28px;color:var(--gold3)}#rotate span{color:var(--mut);font-weight:700}
+.rt-ph{width:58px;height:98px;border:5px solid var(--gold);border-radius:12px;animation:rot 2.4s ease-in-out infinite;box-shadow:0 0 24px rgba(240,194,75,.5)}
+@keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait) and (pointer:coarse) and (max-width:700px){#rotate:not(.skip){display:flex}}
+.screen.on>*{animation:pop .45s cubic-bezier(.2,.9,.3,1.2) both}
+.screen.on>*:nth-child(2){animation-delay:.05s}.screen.on>*:nth-child(3){animation-delay:.1s}.screen.on>*:nth-child(4){animation-delay:.15s}.screen.on>*:nth-child(5){animation-delay:.2s}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.97)}}
+.card,.btn,.seat{backface-visibility:hidden}
+.card{backdrop-filter:none}
+#bg{will-change:transform}
+@media (hover:hover){.btn:hover{filter:drop-shadow(0 6px 8px rgba(0,0,0,.55)) brightness(1.08)}}
+
+/* منتقي الشخصيات: شريط قابل للتمرير مع التقاط وتلاشي الحواف */
+.avPick{display:flex!important;flex-wrap:nowrap!important;justify-content:flex-start!important;gap:10px;overflow-x:auto!important;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;min-width:0;max-width:100%;padding:12px 40% 12px!important;-webkit-overflow-scrolling:touch;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.avPick::-webkit-scrollbar{display:none}
+.avPick button{--s:44px!important;scroll-snap-align:center;opacity:.5;transition:transform .3s cubic-bezier(.2,1.5,.4,1),opacity .2s}
+.avPick button.sel{opacity:1;transform:translateY(-3px) scale(1.28);animation:avBob 1.6s ease-in-out infinite}
+@keyframes avBob{50%{transform:translateY(-7px) scale(1.32)}}
+.form{min-width:0}
