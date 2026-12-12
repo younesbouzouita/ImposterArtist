@@ -1,0 +1,9 @@
+{
+  "name": "rassam-dakhil",
+  "version": "1.0.0",
+  "description": "الرسّام الدخيل — لعبة رسم واستنتاج جماعية أونلاين (Node.js بلا اعتماديات)",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED"
+}

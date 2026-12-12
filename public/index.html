@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#070b16">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>الرسّام الدخيل</title>
+<meta name="description" content="لعبة رسم واستنتاج جماعية أونلاين: واحد منكم لا يعرف الكلمة… اكشفوا الدخيل!">
+<link rel="icon" type="image/webp" href="img/ui/icon.webp"><link rel="apple-touch-icon" href="img/ui/icon.png">
+<link rel="preload" href="fonts/ElMessiri.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="fonts/Cairo.woff" as="font" type="font/woff" crossorigin>
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></symbol>
+<symbol id="i-micoff" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6M3 3l18 18"/></symbol>
+<symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4z"/></symbol>
+<symbol id="i-spk" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
+<symbol id="i-spkoff" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9l5 6M22 9l-5 6"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v4M21 12v3"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
+<symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 5h12l-2 4 2 4H5"/></symbol>
+<symbol id="i-logo" viewBox="0 0 120 90"><path d="M18 34c4-20 30-28 52-24 22 3 34 14 32 26-2 6-10 6-14 3-9-6-26-8-45-5-12 2-22 6-25 0z" fill="#1a2238"/><circle cx="92" cy="14" r="5" fill="#1a2238"/><ellipse cx="60" cy="58" rx="30" ry="27" fill="#f4f6fb" stroke="#1a2238" stroke-width="4"/><path d="M31 52c6-9 20-10 29-4 9-6 23-5 29 4-2 10-10 14-20 12-3-1-6-3-9-3s-6 2-9 3c-10 2-18-2-20-12z" fill="#1a2238"/><ellipse cx="47" cy="54" rx="6" ry="4.5" fill="#fff"/><ellipse cx="73" cy="54" rx="6" ry="4.5" fill="#fff"/><circle cx="48" cy="54" r="2.4" fill="#1a2238"/><circle cx="72" cy="54" r="2.4" fill="#1a2238"/><path d="M48 72q12 7 24 0" stroke="#1a2238" stroke-width="4" fill="none" stroke-linecap="round"/></symbol>
+</defs></svg>
+<div id="bg"></div>
+<div id="shade"></div>
+<canvas id="fx"></canvas>
+<div id="flash"></div>
+<div id="splash"><div class="bg"></div><div class="ray"></div><div class="box"><div class="big" id="spBig"></div><div class="bar"></div><div class="sub" id="spSub"></div></div></div>
+<div id="intro">
+  <img class="logo" src="img/ui/logo.webp" alt="الرسّام الدخيل" draggable="false">
+  <div class="tag">لعبة الرسم والاستنتاج الجماعية</div>
+  <div class="loadbar" id="loadbar"><i id="loadfill"></i></div>
+  <button class="btn big shine" id="introBtn" hidden>اضغط للعب</button>
+</div>
+
+<div id="app">
+  <!-- الشريط العلوي -->
+  <header id="topbar" hidden>
+    <button class="chip" id="tbCode" title="انسخ رابط الغرفة"><svg class="ic"><use href="#i-key"/></svg> <b id="tbCodeTxt">0000</b></button>
+    <span class="chip soft" id="tbRound"></span>
+    <span class="grow"></span>
+    <div id="timer" class="tmr" hidden>
+      <svg viewBox="0 0 40 40"><circle class="bgc" cx="20" cy="20" r="17"/><circle class="fg" id="tmrArc" cx="20" cy="20" r="17"/></svg>
+      <b id="tmrTxt">0</b>
+    </div>
+    <button class="icn" id="btnMic" title="الصوت" aria-label="الميكروفون"><span id="micIco"><svg class="ic"><use href="#i-mic"/></svg></span></button>
+    <button class="icn" id="btnChat" title="الدردشة" aria-label="الدردشة"><svg class="ic"><use href="#i-chat"/></svg><i id="chatBadge" hidden>0</i></button>
+    <button class="icn" id="btnSnd" title="الصوت" aria-label="كتم"><span id="sndIco"><svg class="ic"><use href="#i-spk"/></svg></span></button>
+  </header>
+
+  <main id="stage">
+
+    <!-- ═════ الرئيسية ═════ -->
+    <section id="s-home" class="screen">
+      <div class="hero"><img class="heroLogo" src="img/ui/logo.webp" alt="الرسّام الدخيل" draggable="false"><p>واحد منكم لا يعرف الكلمة…</p></div>
+
+      <div class="card form">
+        <label for="inName">اسمك</label>
+        <input id="inName" maxlength="14" placeholder="اكتب اسمك" autocomplete="off" enterkeyhint="done">
+        <div class="avPick" id="avPick" role="listbox" aria-label="اختر شخصيتك"></div>
+        <button class="btn big shine" id="btnCreate">إنشاء غرفة جديدة</button>
+        <div class="or"><span>أو انضم بكود</span></div>
+        <div class="row">
+          <input id="inCode" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off" aria-label="كود الغرفة">
+          <button class="btn ghost" id="btnJoin">انضم</button>
+        </div>
+        <button class="link" id="btnHow">كيف تلعب؟</button>
+      </div>
+    </section>
+
+    <!-- ═════ الردهة ═════ -->
+    <section id="s-lobby" class="screen">
+      <div class="codeBox">
+        <span class="lbl">كود الغرفة</span>
+        <b id="lbCode">0000</b>
+        <div class="row c">
+          <button class="btn sm ghost" id="btnCopy"><svg class="ic"><use href="#i-copy"/></svg> نسخ الرابط</button>
+          <button class="btn sm ghost" id="btnShare"><svg class="ic"><use href="#i-share"/></svg> مشاركة</button>
+        </div>
+      </div>
+      <div class="slot" id="slot-lobby"></div>
+      <div class="card settings" id="lbSettings"></div>
+      <div class="actions">
+        <button class="btn big" id="btnStart">ابدأ اللعبة</button>
+        <button class="btn ghost" id="btnLeave">خروج</button>
+      </div>
+    </section>
+
+    <!-- ═════ توزيع الأدوار ═════ -->
+    <section id="s-roles" class="screen">
+      <h2 class="ttl">بطاقتك السرية</h2>
+      <div class="cardStage">
+        <div id="roleCard" class="roleCard" tabindex="0" aria-label="اضغط مطولًا لرؤية دورك">
+          <div class="rcBack">
+            <div class="rcTap">اضغط مطولًا<br>لرؤية دورك</div>
+          </div>
+          <div class="rcFront" id="rcFront"></div>
+        </div>
+      </div>
+      <p class="note" id="rolesNote">لا تُري شاشتك لأحد. اترك إصبعك لتخفي البطاقة.</p>
+      <div class="seenRow" id="seenRow"></div>
+      <button class="btn big green" id="btnSeen" disabled>فهمت، أنا جاهز</button>
+    </section>
+
+    <!-- ═════ الرسم ═════ -->
+    <section id="s-draw" class="screen">
+      <div class="turnBanner" id="turnBanner"></div>
+      <div class="secret" id="secretPill"></div>
+      <div class="slot board-slot" id="slot-draw"></div>
+      <div class="orderStrip" id="orderStrip"></div>
+      <div class="silence">🤐 الصمت — الكلام ممنوع أثناء الرسم</div>
+    </section>
+
+    <!-- ═════ النقاش ═════ -->
+    <section id="s-discuss" class="screen">
+      <h2 class="ttl">من الدخيل؟ ناقشوا!</h2>
+      <div class="secret" id="secretPill2"></div>
+      <div class="slot board-slot" id="slot-discuss"></div>
+      <div class="legend" id="legendD"></div>
+      <div class="miniChat" id="miniChat"></div>
+      <div class="actions">
+        <button class="btn big green" id="btnReady">أنا جاهز للتصويت</button>
+      </div>
+    </section>
+
+    <!-- ═════ التصويت ═════ -->
+    <section id="s-vote" class="screen">
+      <h2 class="ttl">صوّت: من هو الدخيل؟</h2>
+      <div class="slot board-slot mini" id="slot-vote"></div>
+      <div class="slot" id="slot-vote-ring"></div>
+      <div class="actions">
+        <button class="btn big danger" id="btnVote" disabled>اختر من تظنّه الدخيل</button>
+      </div>
+    </section>
+
+    <!-- ═════ الكشف ═════ -->
+    <section id="s-reveal" class="screen">
+      <h2 class="ttl" id="revTitle">فرز الأصوات…</h2>
+      <div class="slot" id="slot-reveal"></div>
+      <div class="revMsg" id="revMsg"></div>
+    </section>
+
+    <!-- ═════ تخمين الدخيل ═════ -->
+    <section id="s-guess" class="screen">
+      <h2 class="ttl" id="guessTitle"></h2>
+      <div class="slot board-slot" id="slot-guess"></div>
+      <div class="guessBox" id="guessBox"></div>
+    </section>
+
+    <!-- ═════ النتيجة ═════ -->
+    <section id="s-result" class="screen">
+      <div class="resBanner" id="resBanner"></div>
+      <div class="slot board-slot" id="slot-result"></div>
+      <div class="plaque" id="plaque"></div>
+      <button class="btn sm ghost" id="btnReplay"><svg class="ic"><use href="#i-replay"/></svg> إعادة عرض الرسم</button>
+      <div class="scoreList" id="scoreList"></div>
+      <div class="actions" id="resActions"></div>
+    </section>
+
+    <!-- ═════ النهاية ═════ -->
+    <section id="s-final" class="screen">
+      <h2 class="ttl big">🏆 معرض الفائزين</h2>
+      <div class="podium" id="podium"></div>
+      <div class="scoreList" id="finalList"></div>
+      <div class="actions" id="finActions"></div>
+    </section>
+
+  </main>
+
+  <!-- شريط التفاعلات -->
+  <div id="reactBar" hidden></div>
+  <div id="floaters"></div>
+  <div id="connBanner" hidden>⏳ انقطع الاتصال… جاري إعادة الاتصال</div>
+  <div id="toasts"></div>
+
+  <!-- اللوحة (تُنقل بين الشاشات) -->
+  <div id="boardWrap">
+    <div class="board" id="board">
+      <div class="gframe">
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+      </div>
+      <div class="paper">
+        <canvas id="cv"></canvas>
+        <div id="penTag" hidden></div>
+        <div id="boardHint" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- الدردشة -->
+  <aside id="chat" class="sheet" hidden>
+    <div class="sheetHead"><b>الدردشة</b><button class="icn" id="chatClose" aria-label="إغلاق"><svg class="ic"><use href="#i-x"/></svg></button></div>
+    <div id="chatList"></div>
+    <form id="chatForm"><input id="chatIn" maxlength="90" placeholder="اكتب رسالة…" autocomplete="off"><button class="btn sm" type="submit">إرسال</button></form>
+  </aside>
+
+  <!-- نافذة كيف تلعب -->
+  <div id="modal" class="modal" hidden>
+    <div class="mbox">
+      <h3>كيف تلعب؟</h3>
+      <ol>
+        <li><b>الأدوار:</b> الجميع يرى كلمة سرية، ما عدا <b>الدخيل</b> فيرى «؟» ويعرف الفئة فقط.</li>
+        <li><b>الرسم:</b> كل لاعب يرسم <b>خطًا واحدًا</b> بدوره على اللوحة نفسها. والكلام ممنوع! ارسم ما يُثبت أنك تعرف الكلمة دون أن تفضحها.</li>
+        <li><b>الدخيل:</b> يحاول التخمين ويرسم كأنه يعرف الكلمة حتى لا ينكشف.</li>
+        <li><b>النقاش والتصويت:</b> ناقشوا بالصوت أو الدردشة، ثم صوّتوا على من تظنونه الدخيل.</li>
+        <li><b>الفرصة الأخيرة:</b> إن انكشف الدخيل فله محاولة واحدة لتخمين الكلمة. إن أصاب فاز!</li>
+      </ol>
+      <p class="note">النقاط: الدخيل الناجي +3 · الدخيل المخمِّن +2 · الرسّامون عند الإمساك به +1 (و+2 لمن صوّت له).</p>
+      <button class="btn big" id="modalClose">فهمت!</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/audio.js"></script>
+<script src="js/app.js"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script></body>
+</html>
