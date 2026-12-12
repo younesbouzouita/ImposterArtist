@@ -8,7 +8,7 @@
 #stage{padding-inline:max(0px,env(safe-area-inset-left)) max(0px,env(safe-area-inset-right));padding-left:calc(46px + env(safe-area-inset-left))}
 .screen{padding:2px 14px 8px;gap:8px}
 .ttl{font-size:21px;margin:0}.ttl.big{font-size:26px}
-.card{padding:12px 14px}
+.card{--cs:34px;padding:16px 18px}
 .btn.big{--bh:52px;font-size:19px}.btn{--bh:46px}.btn.sm{--bh:38px}
 .actions{padding:6px 0 2px;background:none;position:static}
 
@@ -126,8 +126,13 @@
 #s-final .scoreList{gap:5px}
 #s-final .scoreList{overflow:visible;max-height:none;align-self:center}
 
-#s-home .form{overflow:hidden}
 #s-home.on{grid-template-columns:1fr minmax(300px,400px)}
 
 #s-home .avPick{padding:8px 40% 8px!important}
 #s-home .avPick button{--s:38px!important}
+#s-lobby .codeBox .btn.sm{--bh:34px;font-size:12px}
+#s-lobby .codeBox .row{gap:3px}
+#s-lobby .codeBox b{font-size:30px}
+#s-lobby .actions .btn.big{--bh:44px;font-size:15px}
+#s-lobby .actions .btn.ghost{--bh:38px}
+#slot-lobby .ring{--rw:min(36vw,calc(100dvh - 76px))}

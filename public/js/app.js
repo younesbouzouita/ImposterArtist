@@ -162,7 +162,7 @@ function rLobby() {
   const conn = S.players.filter(p => p.connected).length;
   setHtml($('#slot-lobby'), ringHtml(S.players, {
     host: true, scores: true, kick: isHost(),
-    center: `<span class="big">${ar(S.players.length)}/${ar(8)}</span><span class="sm">لاعبين</span><span class="sm" style="color:var(--gold3)">${conn < 3 ? 'يلزم 3 على الأقل' : 'جاهزون ✓'}</span>`,
+    center: `<span class="big">${ar(S.players.length)}/${ar(8)}</span><span class="sm">لاعبين</span><span class="sm" style="color:var(--gold3)">${conn < 2 ? 'يلزم لاعبان على الأقل' : 'جاهزون ✓'}</span>`,
   }));
   // الإعدادات
   const st = S.settings, h = isHost(), dis = h ? '' : ' disabled';
@@ -173,7 +173,7 @@ function rLobby() {
     <div class="setRow"><span>وقت النقاش (ثانية)</span>${seg('discussTime', [30, 60, 90, 120])}</div>
     <div class="setRow"><span>الفئات</span><div class="cats">${(S.cats || []).map(c => `<button data-c="${c.id}" class="${st.cats.includes(c.id) ? 'on' : ''}"${dis}>${c.icon} ${esc(c.name)}</button>`).join('')}</div></div>`);
   const b = $('#btnStart');
-  if (h) { b.disabled = conn < 3; b.textContent = conn < 3 ? 'بانتظار ' + ar(3 - conn) + ' لاعب على الأقل' : 'ابدأ اللعبة'; }
+  if (h) { b.disabled = conn < 2; b.textContent = conn < 2 ? 'بانتظار لاعب آخر على الأقل' : 'ابدأ اللعبة'; }
   else { b.disabled = true; b.textContent = 'بانتظار المضيف ليبدأ اللعبة…'; }
 }
 
@@ -638,6 +638,14 @@ function centerAv(smooth) {
   const left = s.offsetLeft - (p.clientWidth - s.offsetWidth) / 2;
   p.scrollTo({ left: left - (p.offsetLeft ? 0 : 0), behavior: smooth ? 'smooth' : 'auto' });
 }
+function openProfile() {
+  if (!S) return; const me = S.players.find(p => p.id === myId); if (!me) return;
+  $('#pfName').value = me.name; pfAv = me.avatar;
+  $('#pfPick').innerHTML = Array.from({ length: 8 }, (_, i) => `<button data-a="${i}" class="${i === pfAv ? 'sel' : ''}"><div class="av" style="--c:${COLORS[i]}"><div class="im"><img src="img/av${i}.png" alt=""></div></div></button>`).join('');
+  $('#profModal').hidden = false;
+  requestAnimationFrame(() => { const p = $('#pfPick'), s = $('.sel', p); if (s) p.scrollTo({ left: s.offsetLeft - (p.clientWidth - s.offsetWidth) / 2 }); });
+}
+let pfAv = 0;
 function buildAvPick() {
   $('#avPick').innerHTML = Array.from({ length: 8 }, (_, i) => `<button data-a="${i}" class="${i === profile.avatar ? 'sel' : ''}" aria-label="شخصية ${i + 1}"><div class="av" style="--c:${COLORS[i]}"><div class="im"><img src="img/av${i}.png" alt=""></div></div></button>`).join('');
   requestAnimationFrame(() => centerAv(false));
@@ -660,6 +668,12 @@ function runIntro() {
   $('#introBtn').onclick = () => { Snd.init(); Snd.startAmbient(); Snd.play('chime', { vol: .5 }); $('#intro').classList.add('out'); setTimeout(() => { $('#intro').hidden = true; }, 800); };
 }
 function init() {
+  document.addEventListener('click', e => {
+    if (e.target.closest('#btnProfile')) openProfile();
+    if (e.target.closest('#pfCancel') || e.target.id === 'profModal') $('#profModal').hidden = true;
+    const pb = e.target.closest('#pfPick button'); if (pb) { pfAv = +pb.dataset.a; $$('#pfPick button').forEach(x => x.classList.toggle('sel', x === pb)); const p = $('#pfPick'); p.scrollTo({ left: pb.offsetLeft - (p.clientWidth - pb.offsetWidth) / 2, behavior: 'smooth' }); }
+    if (e.target.closest('#pfSave')) { const n = $('#pfName').value.trim().slice(0, 14); if (n) { store.set('name', n); store.set('avatar', pfAv); $('#inName').value = n; profile.name = n; profile.avatar = pfAv; } send({ t: 'profile', name: n, avatar: pfAv }); $('#profModal').hidden = true; }
+  });
   document.addEventListener('click', e => { if (e.target.closest('#vdJoin')) voiceToggle(); if (e.target.closest('#rotSkip')) $('#rotate').classList.add('skip'); });
   buildAvPick(); $('#inName').value = profile.name;
   const q = new URLSearchParams(location.search).get('r'); if (q && /^\d{4}$/.test(q)) $('#inCode').value = q;

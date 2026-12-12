@@ -9,7 +9,7 @@ const Words = require('./server/words');
 
 const PORT = process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
-const MAX_PLAYERS = 8, MIN_PLAYERS = 3;
+const MAX_PLAYERS = 8, MIN_PLAYERS = 2;
 const COLORS = 8, AVATARS = 8;
 const EMOJIS = ['😂', '😮', '🤔', '😈', '👍', '🔥', '😱', '🤐'];
 
@@ -361,6 +361,7 @@ function handle(conn, m) {
     case 'profile': {
       if (room.phase !== 'lobby') return;
       if (m.name) me.name = clean(m.name, 14) || me.name;
+      if (Number.isInteger(m.avatar) && m.avatar >= 0 && m.avatar < 8) me.avatar = m.avatar;
       return broadcast(room);
     }
     case 'kick': {

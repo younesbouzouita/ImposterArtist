@@ -434,3 +434,12 @@ button.seat:active{transform:translate(-50%,-50%) scale(.92)}
 .avPick button.sel{opacity:1;transform:translateY(-3px) scale(1.28);animation:avBob 1.6s ease-in-out infinite}
 @keyframes avBob{50%{transform:translateY(-7px) scale(1.32)}}
 .form{min-width:0}
+
+/* زخارف البطاقة: على الزوايا فعلًا */
+.card{--cs:44px;padding:24px 22px}
+.card::after{content:none!important}
+.card::before{content:""!important;position:absolute;inset:-8px;width:auto;height:auto;top:-8px;right:-8px;left:-8px;bottom:-8px;border-radius:0;background:url(../img/ui/c_tl.webp) left top/var(--cs) no-repeat,url(../img/ui/c_tr.webp) right top/var(--cs) no-repeat,url(../img/ui/c_bl.webp) left bottom/var(--cs) no-repeat,url(../img/ui/c_br.webp) right bottom/var(--cs) no-repeat;box-shadow:none;pointer-events:none;z-index:3}
+.card{background:linear-gradient(180deg,rgba(24,36,86,.94),rgba(8,13,34,.96))!important}
+.avPick{gap:18px!important;padding-block:22px 18px!important}
+#profModal .mbox{display:flex;flex-direction:column;gap:12px}
+#pfName{padding:12px 14px;border-radius:14px;border:2px solid #5d4713;background:#070b1c;color:#fff;font-size:17px;font-weight:700;text-align:center}
