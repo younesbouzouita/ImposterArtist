@@ -443,3 +443,32 @@ button.seat:active{transform:translate(-50%,-50%) scale(.92)}
 .avPick{gap:18px!important;padding-block:22px 18px!important}
 #profModal .mbox{display:flex;flex-direction:column;gap:12px}
 #pfName{padding:12px 14px;border-radius:14px;border:2px solid #5d4713;background:#070b1c;color:#fff;font-size:17px;font-weight:700;text-align:center}
+
+#cwText{width:100%;padding:10px 12px;border-radius:14px;border:2px solid #5d4713;background:#070b1c;color:#fff;font:700 16px var(--fb);resize:none;min-height:140px}
+#cwModal .mbox{display:flex;flex-direction:column;gap:10px}
+.skipBtn.on{filter:drop-shadow(0 0 10px rgba(255,214,90,.8)) brightness(1.15)}
+.skipBtn{align-self:center}
+
+/* ── أداء: إزالة المؤثرات الثقيلة ── */
+#bg{animation:none;transform:none}
+.ring .lamp{mix-blend-mode:normal;opacity:.7}
+.paper::before{mix-blend-mode:normal;opacity:.12}
+.av.turn{animation:none}
+.btn.shine{animation:none}
+.btn.shine::after{animation:none}
+.card,.btn,.seat,.av{contain:layout style}
+.screen{will-change:auto;contain:layout paint}
+.modal{backdrop-filter:none;background:rgba(2,4,10,.9)}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* ── إصلاحات العمودي ── */
+@media (max-aspect-ratio:11/8){
+  #slot-lobby .ring{width:min(72vw,290px)!important;margin-inline:auto}
+  #s-lobby .codeBox b{font-size:40px}
+  #s-discuss .actions{flex-wrap:wrap}
+  #s-discuss .actions .btn{flex:1 1 100%}
+  #s-discuss .actions .skipBtn{--bh:40px;font-size:14px}
+  .pod .bar{min-height:64px}.pod .bar small{font-size:11px;display:block}
+}
+.codeBox .row{flex-wrap:wrap;gap:6px;justify-content:center;max-width:100%}
+.codeBox .row .btn{min-width:0;flex:1 1 90px;--bh:38px;font-size:13px;padding:0 2px}

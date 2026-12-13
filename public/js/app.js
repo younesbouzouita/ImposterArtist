@@ -33,11 +33,13 @@ const drawerId = () => { const R = S && S.round; return R && R.turn >= 0 && R.tu
 
 /* ═════════ الشبكة ═════════ */
 function send(o) { if (ws && wsOpen) ws.send(JSON.stringify(o)); else queue.push(o); }
+let wakeT = null;
 function connect() {
   clearTimeout(rcTimer);
   try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (e) { rcTimer = setTimeout(connect, 2000); return; }
+  clearTimeout(wakeT); wakeT = setTimeout(() => { if (!wsOpen) toast('⏳ الخادم يستيقظ… قد يستغرق حتى دقيقة'); }, 5000);
   ws.onopen = () => {
-    wsOpen = true; retry = 0; $('#connBanner').hidden = true;
+    clearTimeout(wakeT); wsOpen = true; retry = 0; $('#connBanner').hidden = true;
     if (session) { resuming = true; ws.send(JSON.stringify({ t: 'resume', code: session.code, token: session.token })); }
     const q = queue; queue = []; q.forEach(m => ws.send(JSON.stringify(m)));
   };
@@ -117,11 +119,27 @@ function show(name) {
   $('#reactBar').hidden = NEVER_REACT.includes(name);
 }
 
+function updateRoundChip() {
+  if (!S) return; const ph = S.phase, st = S.settings, el = $('#tbRound');
+  if (ph === 'lobby') return void (el.textContent = 'الردهة');
+  if (ph === 'final') return void (el.textContent = 'النهاية');
+  let t = 'الجولة ' + ar(S.roundNo);
+  if (st.endMode === 'rounds') t += '/' + ar(st.endRounds);
+  else if (st.endMode === 'points') t += ' · الهدف ' + ar(st.endPoints);
+  else if (st.endMode === 'time' && S.startedAt) { const rem = Math.max(0, st.endMinutes * 60 - (Date.now() + offset - S.startedAt) / 1000); t += ' · ⏱ ' + ar(Math.floor(rem / 60)) + ':' + String(Math.floor(rem % 60)).padStart(2, '0'); }
+  if (S.endNow) t = '🏁 الجولة الأخيرة';
+  el.textContent = t;
+}
+setInterval(() => { if (S && S.settings.endMode === 'time') updateRoundChip(); }, 1000);
+function updateSkip() {
+  const R = S.round, live = R.order.filter(id => { const p = P(id); return p && p.connected; }), need = Math.floor(live.length / 2) + 1, mine = R.skip.includes(myId);
+  $$('.skipBtn').forEach(b => { b.hidden = !isPart(); b.classList.toggle('on', mine); b.textContent = `⏭ ${mine ? 'سحب الطلب' : 'الذهاب للتصويت'} (${ar(R.skip.filter(id => live.includes(id)).length)}/${ar(need)})`; });
+}
 function render() {
   if (!S) return show('home');
   const ph = S.phase; show(ph);
   $('#tbCodeTxt').textContent = ar(S.code);
-  $('#tbRound').textContent = ph === 'lobby' ? 'الردهة' : ph === 'final' ? 'النهاية' : 'الجولة ' + ar(S.roundNo);
+  updateRoundChip();
   ({ lobby: rLobby, roles: rRoles, draw: rDraw, discuss: rDiscuss, vote: rVote, reveal: rReveal, guess: rGuess, result: rResult, final: rFinal })[ph]();
   paintAvatarsState();
   updateMicBtn();
@@ -171,10 +189,14 @@ function rLobby() {
     <div class="setRow"><span>عدد الخطوط لكل لاعب</span>${seg('strokes', [1, 2, 3])}</div>
     <div class="setRow"><span>وقت كل خط (ثانية)</span>${seg('turnTime', [15, 20, 30, 45])}</div>
     <div class="setRow"><span>وقت النقاش (ثانية)</span>${seg('discussTime', [30, 60, 90, 120])}</div>
+    <div class="setRow"><span>تنتهي اللعبة بـ</span>${seg('endMode', ['rounds', 'points', 'time', 'open'], v => ({ rounds: 'جولات', points: 'نقاط', time: 'دقائق', open: 'مفتوحة' })[v])}</div>
+    ${st.endMode === 'rounds' ? `<div class="setRow"><span>عدد الجولات</span>${seg('endRounds', [3, 5, 10, 15])}</div>` : st.endMode === 'points' ? `<div class="setRow"><span>أول من يبلغ (نقطة)</span>${seg('endPoints', [10, 15, 20, 30])}</div>` : st.endMode === 'time' ? `<div class="setRow"><span>مدة اللعبة (دقيقة)</span>${seg('endMinutes', [10, 20, 30, 45])}</div>` : ''}
+    <div class="setRow"><span>عدد الدخلاء ${S.players.length < 6 ? '<small style="color:var(--mut)">(2 يحتاج 6 لاعبين)</small>' : ''}</span>${seg('impostors', [1, 2])}</div>
+    <div class="setRow"><span>كلماتي (${ar((st.customWords || []).length)})</span>${seg('customMode', ['off', 'mix', 'only'], v => ({ off: 'إيقاف', mix: 'مزج', only: 'فقط' })[v])}${h ? '<button class="btn sm ghost" id="btnCW">✎ تحرير</button>' : ''}</div>
     <div class="setRow"><span>الفئات</span><div class="cats">${(S.cats || []).map(c => `<button data-c="${c.id}" class="${st.cats.includes(c.id) ? 'on' : ''}"${dis}>${c.icon} ${esc(c.name)}</button>`).join('')}</div></div>`);
   const b = $('#btnStart');
   if (h) { b.disabled = conn < 2; b.textContent = conn < 2 ? 'بانتظار لاعب آخر على الأقل' : 'ابدأ اللعبة'; }
-  else { b.disabled = true; b.textContent = 'بانتظار المضيف ليبدأ اللعبة…'; }
+  else { b.disabled = true; b.textContent = 'بانتظار المضيف…'; }
 }
 
 /* ── بطاقة الدور ── */
@@ -183,7 +205,8 @@ function rRoles() {
   const front = $('#rcFront');
   if (sec && sec.role === 'impostor') {
     front.className = 'rcFront imp';
-    setHtml(front, `<div class="rcMask">🎭</div><div class="rcLabel">أنت الدخيل!</div><div class="rcWord">؟</div><div class="rcCat">${R.category.icon} ${esc(R.category.name)}</div><div class="rcHint">لا تعرف الكلمة. تابع خطوط الآخرين وارسم كأنك تعرفها!</div>`);
+    const mt = (sec.mates || []).map(P).filter(Boolean).map(p => esc(p.name)).join(' و ');
+    setHtml(front, `<div class="rcMask">🎭</div><div class="rcLabel">${mt ? 'أنت أحد الدخيلين!' : 'أنت الدخيل!'}</div><div class="rcWord">؟</div><div class="rcCat">${R.category.icon} ${esc(R.category.name)}</div><div class="rcHint">${mt ? 'شريكك: <b>' + mt + '</b> · ' : ''}لا تعرف الكلمة. تابع خطوط الآخرين وارسم كأنك تعرفها!</div>`);
   } else if (sec) {
     front.className = 'rcFront';
     setHtml(front, `<div class="rcLabel">الكلمة السرية</div><div class="rcWord">${esc(sec.word)}</div><div class="rcCat">${R.category.icon} ${esc(R.category.name)}</div><div class="rcHint">ارسم خطًا يُثبت للرسّامين أنك تعرفها… دون أن تفضحها للدخيل.</div>`);
@@ -202,7 +225,7 @@ function rRoles() {
 function secretHtml() {
   const R = S.round, sec = S.secret;
   if (!sec) return ['secret', '👀 مشاهد'];
-  if (sec.role === 'impostor') return ['secret imp', `🎭 أنت الدخيل · الفئة: ${R.category.icon} ${esc(R.category.name)}`];
+  if (sec.role === 'impostor') return ['secret imp', `🎭 ${(sec.mates || []).length ? 'أنت أحد الدخيلين' : 'أنت الدخيل'} · الفئة: ${R.category.icon} ${esc(R.category.name)}`];
   return ['secret', `🔒 الكلمة: <b>${esc(sec.word)}</b> · ${R.category.icon}`];
 }
 function rDraw() {
@@ -216,7 +239,7 @@ function rDraw() {
     const dots = Array.from({ length: R.strokesPer }, (_, i) => `<i class="${i < done ? 'f' : ''}"></i>`).join('');
     return `<div class="it ${id === cur ? 'cur' : ''}">${avHtml(p, { cls: id === cur ? 'turn' : '' })}<div class="dots" style="--c:${COLORS[p.color]}">${dots}</div></div>`;
   }).join(''));
-  mountBoard('slot-draw'); setBoardMine(mine && !sentThisTurn);
+  updateSkip(); mountBoard('slot-draw'); setBoardMine(mine && !sentThisTurn);
   const hint = $('#boardHint'); hint.hidden = !(mine && !strokes.length && !drawing); hint.textContent = 'ابدأ أنت!\nاسحب إصبعك لترسم خطًا واحدًا';
 }
 
@@ -231,8 +254,8 @@ function rDiscuss() {
   renderMiniChat();
   const live = R.order.filter(id => { const p = P(id); return p && p.connected; });
   const rd = R.ready.filter(id => live.includes(id)).length, b = $('#btnReady'), mineReady = R.ready.includes(myId);
-  b.hidden = !isPart(); b.textContent = mineReady ? `✓ جاهز (${ar(rd)}/${ar(live.length)}) — اضغط للتراجع` : `أنا جاهز للتصويت (${ar(rd)}/${ar(live.length)})`;
-  b.classList.toggle('ghost', mineReady);
+  b.hidden = !isPart(); b.textContent = mineReady ? `✓ جاهز (${ar(rd)}/${ar(live.length)})` : `أنا جاهز (${ar(rd)}/${ar(live.length)})`;
+  b.classList.toggle('ghost', mineReady); updateSkip();
 }
 
 /* ── التصويت ── */
@@ -324,9 +347,9 @@ function reasonText(res) {
   if (res.reason === 'tie') return 'تعادلت الأصوات فنجا الدخيل';
   return 'لم يتّهم أحدٌ أحدًا';
 }
-function myWin() { const res = S.round.result; if (!isPart()) return null; const imp = res.impostorId === myId, pw = res.outcome === 'painters'; return imp ? !pw : pw; }
+function myWin() { const res = S.round.result; if (!isPart()) return null; const imp = (res.impostorIds || [res.impostorId]).includes(myId), pw = res.outcome === 'painters'; return imp ? !pw : pw; }
 function rResult() {
-  const R = S.round, res = R.result, w = myWin(), pw = res.outcome === 'painters', ip = P(res.impostorId);
+  const R = S.round, res = R.result, w = myWin(), pw = res.outcome === 'painters', ips = (res.impostorIds || [res.impostorId]).map(P).filter(Boolean), ip = ips.length ? { name: ips.map(x => x.name).join(' و ') } : null;
   const bn = $('#resBanner'); bn.className = 'resBanner ' + (w === true ? 'win' : w === false ? 'lose' : '');
   setHtml(bn, `<span class="t1">${w === true ? 'النصر!' : w === false ? 'الهزيمة' : (pw ? 'فاز الرسّامون' : 'فاز الدخيل')}</span><small>${pw ? 'فاز الرسّامون' : 'فاز الدخيل'} · ${reasonText(res)}</small>`);
   mountBoard('slot-result'); setBoardMine(false); $('#boardHint').hidden = true;
@@ -334,16 +357,17 @@ function rResult() {
   const rows = S.players.filter(p => res.deltas[p.id] !== undefined || p.score > 0).sort((a, b) => b.score - a.score);
   setHtml($('#scoreList'), rows.map((p, i) => {
     const d = res.deltas[p.id] || 0;
-    return `<div class="sr ${p.id === res.impostorId ? 'imp' : ''} ${p.id === myId ? 'me' : ''}" style="animation-delay:${i * 70}ms">${avHtml(p, { size: 38 })}<div class="n">${esc(p.name)}${p.id === res.impostorId ? '<span class="tagImp">الدخيل</span>' : ''}</div><div class="d ${d ? '' : 'z'}">${d ? '+' + ar(d) : '—'}</div><div class="t" data-from="${p.score - d}" data-to="${p.score}">${ar(p.score)}</div></div>`;
+    return `<div class="sr ${(res.impostorIds || [res.impostorId]).includes(p.id) ? 'imp' : ''} ${p.id === myId ? 'me' : ''}" style="animation-delay:${i * 70}ms">${avHtml(p, { size: 38 })}<div class="n">${esc(p.name)}${(res.impostorIds || [res.impostorId]).includes(p.id) ? '<span class="tagImp">الدخيل</span>' : ''}</div><div class="d ${d ? '' : 'z'}">${d ? '+' + ar(d) : '—'}</div><div class="t" data-from="${p.score - d}" data-to="${p.score}">${ar(p.score)}</div></div>`;
   }).join(''));
   const act = $('#resActions');
-  setHtml(act, isHost() ? `<button class="btn big" id="btnNext">جولة جديدة</button><button class="btn ghost" id="btnEnd">إنهاء اللعبة</button>` : `<div class="note" style="width:100%;padding:12px">⏳ بانتظار المضيف…</div>`);
+  const last = S.endNow;
+  setHtml(act, isHost() ? (last ? `<button class="btn big" id="btnNext">🏆 عرض النتائج النهائية</button>` : `<button class="btn big" id="btnNext">جولة جديدة</button><button class="btn ghost" id="btnEnd">إنهاء اللعبة</button>`) : `<div class="note" style="width:100%;padding:12px">${last ? '🏁 كانت الجولة الأخيرة… النتائج تظهر قريبًا' : '⏳ بانتظار المضيف…'}</div>`);
 }
 function onResultEnter() {
   const w = myWin(), res = S.round.result;
   setTimeout(countUps, 650);
   if (w === true) { Snd.play('win'); confetti(130); Snd.vib([100, 50, 100, 50, 200]); }
-  else if (w === false) { Snd.play(res.impostorId === myId ? 'lose_a' : 'lose_b'); Snd.vib(300); }
+  else if (w === false) { Snd.play((res.impostorIds || [res.impostorId]).includes(myId) ? 'lose_a' : 'lose_b'); Snd.vib(300); }
   else Snd.play('chime');
 }
 
@@ -354,12 +378,16 @@ function countUps() {
   });
 }
 /* ── النهاية ── */
+function recordStats(rank) {
+  const key = S.code + ':' + S.roundNo; if (store.get('statKey') === key) return; store.set('statKey', key);
+  const g = +(store.get('games') || 0) + 1, w = +(store.get('wins') || 0) + (rank[0] && rank[0].id === myId ? 1 : 0); store.set('games', g); store.set('wins', w);
+}
 function rFinal() {
-  const rank = S.final.map(id => P(id)).filter(Boolean);
+  const rank = S.final.map(id => P(id)).filter(Boolean); if (isPart() || true) recordStats(rank);
   const [a, b, c] = rank;
   const pod = (p, k) => p ? `<div class="pod p${k}" style="animation-delay:${k === 1 ? 600 : k === 2 ? 300 : 0}ms">${k === 1 ? '<div class="crown">👑</div>' : ''}${avHtml(p)}<div class="pn">${esc(p.name)}</div><div class="bar">${ar(k)}<small>${ar(p.score)} نقطة</small></div></div>` : '';
   setHtml($('#podium'), pod(b, 2) + pod(a, 1) + pod(c, 3));
-  setHtml($('#finalList'), rank.slice(3).map((p, i) => `<div class="sr">${avHtml(p, { size: 38 })}<div class="n">${esc(p.name)}</div><div class="t">${ar(p.score)}</div><div class="d z">${ar(i + 4)}</div></div>`).join(''));
+  setHtml($('#finalList'), `<div class="note" style="padding:6px 10px">🏅 سجلّك: ${ar(store.get('wins') || 0)} فوز من ${ar(store.get('games') || 0)} لعبة</div>` + rank.slice(3).map((p, i) => `<div class="sr">${avHtml(p, { size: 38 })}<div class="n">${esc(p.name)}</div><div class="t">${ar(p.score)}</div><div class="d z">${ar(i + 4)}</div></div>`).join(''));
   setHtml($('#finActions'), (isHost() ? `<button class="btn big" id="btnAgain">لعبة جديدة بنفس الغرفة</button>` : `<div class="note" style="flex:1;padding:12px">⏳ بانتظار المضيف…</div>`) + `<button class="btn ghost" id="btnLeave2">خروج</button>`);
 }
 
@@ -499,14 +527,16 @@ function toast(msg, ms = 2600) {
 /* ═════════ المؤثرات: غبار ذهبي وقصاصات ═════════ */
 const fx = $('#fx'), fc = fx.getContext('2d'); let fw = 0, fh = 0, conf = [];
 const dust = Array.from({ length: 28 }, () => ({ x: Math.random(), y: Math.random(), r: .6 + Math.random() * 1.8, s: .01 + Math.random() * .03, p: Math.random() * 6.28 }));
-function fxSize() { const d = Math.min(2, window.devicePixelRatio || 1); fw = fx.width = innerWidth * d; fh = fx.height = innerHeight * d; }
+function fxSize() { const d = 1; fw = fx.width = innerWidth * d; fh = fx.height = innerHeight * d; }
 addEventListener('resize', fxSize); fxSize();
 function confetti(n = 100) {
   const cols = [...COLORS, '#f0c24b', '#ffe39a', '#fff'];
   for (let i = 0; i < n; i++) conf.push({ x: fw * (.2 + Math.random() * .6), y: fh * .25, vx: (Math.random() - .5) * 18 * (fw / 800), vy: -Math.random() * 16 * (fh / 900) - 4, w: 6 + Math.random() * 8, h: 4 + Math.random() * 7, a: Math.random() * 6, va: (Math.random() - .5) * .4, c: cols[i % cols.length], life: 1 });
 }
+let fxLast = 0;
 (function fxLoop(t) {
-  requestAnimationFrame(fxLoop); fc.clearRect(0, 0, fw, fh);
+  requestAnimationFrame(fxLoop);
+  if (document.hidden || (!conf.length && t - fxLast < 66)) return; fxLast = t; fc.clearRect(0, 0, fw, fh);
   for (const d of dust) { d.y -= d.s * .01; if (d.y < -.02) { d.y = 1.02; d.x = Math.random(); } const a = .25 + .25 * Math.sin(t / 900 + d.p); fc.fillStyle = `rgba(255,222,140,${a})`; fc.beginPath(); fc.arc(d.x * fw + Math.sin(t / 2500 + d.p) * 16, d.y * fh, d.r * (fw / 700 + .6), 0, 6.28); fc.fill(); }
   for (let i = conf.length - 1; i >= 0; i--) {
     const c = conf[i]; c.vy += .55 * (fh / 900); c.x += c.vx; c.y += c.vy; c.vx *= .985; c.a += c.va; c.life -= .006;
@@ -669,6 +699,12 @@ function runIntro() {
 }
 function init() {
   document.addEventListener('click', e => {
+    if (e.target.closest('.skipBtn')) send({ t: 'skip' });
+    if (e.target.closest('#btnCW')) { $('#cwText').value = (S.settings.customWords || []).join('\n'); $('#cwModal').hidden = false; }
+    if (e.target.closest('#cwCancel') || e.target.id === 'cwModal') $('#cwModal').hidden = true;
+    if (e.target.closest('#cwSave')) { const ws = $('#cwText').value.split(/[\n,،]+/).map(x => x.trim()).filter(Boolean); send({ t: 'settings', customWords: ws, customMode: ws.length ? (S.settings.customMode === 'off' ? 'mix' : S.settings.customMode) : 'off' }); $('#cwModal').hidden = true; }
+  });
+  document.addEventListener('click', e => {
     if (e.target.closest('#btnProfile')) openProfile();
     if (e.target.closest('#pfCancel') || e.target.id === 'profModal') $('#profModal').hidden = true;
     const pb = e.target.closest('#pfPick button'); if (pb) { pfAv = +pb.dataset.a; $$('#pfPick button').forEach(x => x.classList.toggle('sel', x === pb)); const p = $('#pfPick'); p.scrollTo({ left: pb.offsetLeft - (p.clientWidth - pb.offsetWidth) / 2, behavior: 'smooth' }); }
@@ -723,7 +759,7 @@ function init() {
   $('#lbSettings').addEventListener('click', e => {
     if (!isHost()) return;
     const sg = e.target.closest('.seg button'), ct = e.target.closest('.cats button');
-    if (sg) send({ t: 'settings', [sg.parentNode.dataset.k]: +sg.dataset.v });
+    if (sg) { const v = sg.dataset.v; send({ t: 'settings', [sg.parentNode.dataset.k]: isNaN(v) ? v : +v }); }
     if (ct) { const id = ct.dataset.c, cur = S.settings.cats.slice(); const i = cur.indexOf(id); if (i >= 0) { if (cur.length > 1) cur.splice(i, 1); else return toast('اختر فئة واحدة على الأقل'); } else cur.push(id); send({ t: 'settings', cats: cur }); }
   });
   $('#slot-lobby').addEventListener('click', e => { const k = e.target.closest('[data-kick]'); if (k && isHost()) { send({ t: 'kick', id: k.dataset.kick }); } });

@@ -112,14 +112,14 @@ const uid = () => crypto.randomBytes(4).toString('hex');
 const clean = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 function defaultSettings() {
-  return { strokes: 2, turnTime: 20, discussTime: 60, cats: Words.CATEGORIES.filter(c => c.id !== 'hard').map(c => c.id) };
+  return { strokes: 2, turnTime: 20, discussTime: 60, endMode: 'rounds', endRounds: 5, endPoints: 15, endMinutes: 20, impostors: 1, customMode: 'off', customWords: [], cats: Words.CATEGORIES.filter(c => c.id !== 'hard').map(c => c.id) };
 }
 
 function newRoom() {
   let code; do { code = String(1000 + rnd(9000)); } while (rooms.has(code));
   const room = {
     code, players: [], hostId: null, settings: defaultSettings(), phase: 'lobby', round: null, roundNo: 0,
-    used: new Set(), impostorDone: [], timer: null, until: 0, chat: [], created: Date.now(),
+    used: new Set(), impostorDone: [], startedAt: 0, endNow: false, timer: null, until: 0, chat: [], created: Date.now(),
   };
   rooms.set(code, room); return room;
 }
@@ -153,18 +153,18 @@ function snapshot(room, viewer) {
   const R = room.round; const showReveal = R && ['reveal', 'guess', 'result'].includes(room.phase);
   const s = {
     t: 'state', now: Date.now(), code: room.code, phase: room.phase, hostId: room.hostId, you: viewer.id,
-    settings: room.settings, until: room.until, roundNo: room.roundNo,
+    settings: room.settings, until: room.until, roundNo: room.roundNo, startedAt: room.startedAt, endNow: room.endNow,
     players: room.players.map(p => ({ id: p.id, name: p.name, avatar: p.avatar, color: p.color, score: p.score, connected: p.connected, voice: p.voice, inRound: p.inRound })),
   };
   if (room.phase === 'lobby' || room.phase === 'final') s.cats = Words.listPublic();
   if (R) {
     s.round = {
       n: R.n, category: R.category, order: R.order, turn: R.turn, turnsTotal: R.turnsTotal, strokesPer: room.settings.strokes,
-      seen: [...R.seen], ready: [...R.ready], voted: Object.keys(R.votes),
+      seen: [...R.seen], ready: [...R.ready], skip: [...R.skip], voted: Object.keys(R.votes),
       reveal: showReveal ? R.reveal : null, result: room.phase === 'result' || room.phase === 'final' ? R.result : null,
     };
     if (R.order.includes(viewer.id)) {
-      s.secret = viewer.id === R.impostorId ? { role: 'impostor' } : { role: 'painter', word: R.word };
+      s.secret = R.impostorIds.includes(viewer.id) ? { role: 'impostor', mates: R.impostorIds.filter(i => i !== viewer.id) } : { role: 'painter', word: R.word };
     }
   }
   if (room.phase === 'final') s.final = room.players.slice().sort((a, b) => b.score - a.score).map(p => p.id);
@@ -186,13 +186,23 @@ function startRound(room) {
   const parts = room.players.filter(p => p.inRound);
   let pool = parts.filter(p => !room.impostorDone.includes(p.id));
   if (!pool.length) { room.impostorDone = []; pool = parts; }
-  const imp = pool[rnd(pool.length)];
-  room.impostorDone.push(imp.id);
-  const w = Words.drawWord(room.settings.cats, room.used);
+  const nImp = room.settings.impostors === 2 && parts.length >= 6 ? 2 : 1;
+  const impIds = [];
+  for (let k = 0; k < nImp; k++) {
+    let cand = pool.filter(p => !impIds.includes(p.id)); if (!cand.length) cand = parts.filter(p => !impIds.includes(p.id));
+    const pick = cand[rnd(cand.length)]; impIds.push(pick.id); room.impostorDone.push(pick.id);
+  }
+  const imp = byId(room, impIds[0]);
+  const cw = room.settings.customWords || [], cm = room.settings.customMode;
+  let w;
+  if (cw.length && (cm === 'only' || (cm === 'mix' && Math.random() < 0.5))) {
+    const fresh = cw.filter(x => !room.used.has('c:' + x)); const list = fresh.length ? fresh : cw; const word = list[rnd(list.length)]; room.used.add('c:' + word);
+    w = { category: { id: 'custom', name: 'كلمات المضيف', icon: '✍️' }, word, aliases: [word] };
+  } else w = Words.drawWord(room.settings.cats, room.used);
   room.roundNo++;
   room.round = {
     n: room.roundNo, category: { id: w.category.id, name: w.category.name, icon: w.category.icon }, word: w.word, aliases: w.aliases,
-    impostorId: imp.id, order: shuffle(parts.map(p => p.id)), turn: -1, turnsTotal: parts.length * room.settings.strokes,
+    impostorId: imp.id, impostorIds: impIds, skip: new Set(), order: shuffle(parts.map(p => p.id)), turn: -1, turnsTotal: parts.length * room.settings.strokes,
     strokes: [], live: null, seen: new Set(), ready: new Set(), votes: {}, reveal: null, result: null,
   };
   room.phase = 'roles';
@@ -201,7 +211,7 @@ function startRound(room) {
   return null;
 }
 
-function startDraw(room) { room.phase = 'draw'; nextTurn(room); }
+function startDraw(room) { room.phase = 'draw'; room.round.skip = new Set(); nextTurn(room); }
 
 function currentDrawer(room) {
   const R = room.round; if (!R || R.turn < 0 || R.turn >= R.turnsTotal) return null;
@@ -225,7 +235,7 @@ function commitLive(room) {
 }
 
 function startDiscuss(room) {
-  const R = room.round; R.ready = new Set(); room.phase = 'discuss';
+  const R = room.round; R.ready = new Set(); R.skip = new Set(); room.phase = 'discuss';
   setTimer(room, room.settings.discussTime * 1000, () => startVote(room));
   broadcast(room);
 }
@@ -242,7 +252,7 @@ function tally(room) {
   let max = 0, accused = null, tie = false;
   for (const [id, c] of Object.entries(counts)) { if (c > max) { max = c; accused = id; tie = false; } else if (c === max) tie = true; }
   if (tie) accused = null;
-  const caught = accused === R.impostorId;
+  const caught = !!accused && R.impostorIds.includes(accused);
   R.reveal = { votes: R.votes, counts, accusedId: accused, caught, tie };
   room.phase = 'reveal';
   const ms = 2500 + R.order.length * 650 + 3200;
@@ -256,24 +266,34 @@ function startGuess(room) {
   broadcast(room);
 }
 
+function endReached(room) {
+  const st = room.settings;
+  if (st.endMode === 'rounds') return room.roundNo >= st.endRounds;
+  if (st.endMode === 'points') return room.players.some(p => p.score >= st.endPoints);
+  if (st.endMode === 'time') return room.startedAt && Date.now() - room.startedAt >= st.endMinutes * 60000;
+  return false;
+}
+function goFinal(room) { room.endNow = false; room.phase = 'final'; setTimer(room, 0); broadcast(room); }
 function finishRound(room, guessRight, guess) {
-  const R = room.round; const rv = R.reveal; const deltas = {}; const imp = R.impostorId;
+  const R = room.round; const rv = R.reveal; const deltas = {}; const ids = R.impostorIds; const imp = R.impostorId;
   R.order.forEach(id => { deltas[id] = 0; });
-  const voterOk = id => rv.votes[id] === imp;
+  const voterOk = id => ids.includes(rv.votes[id]);
   let outcome, reason;
   if (!rv.caught) {
-    outcome = 'impostor'; reason = rv.tie ? 'tie' : (rv.accusedId ? 'wrong' : 'none'); deltas[imp] = 3;
-    R.order.forEach(id => { if (id !== imp && voterOk(id)) deltas[id] += 1; });
+    outcome = 'impostor'; reason = rv.tie ? 'tie' : (rv.accusedId ? 'wrong' : 'none'); ids.forEach(i => { deltas[i] = 3; });
+    R.order.forEach(id => { if (!ids.includes(id) && voterOk(id)) deltas[id] += 1; });
   } else if (guessRight) {
-    outcome = 'impostor'; reason = 'guessed'; deltas[imp] = 2;
-    R.order.forEach(id => { if (id !== imp && voterOk(id)) deltas[id] += 1; });
+    outcome = 'impostor'; reason = 'guessed'; ids.forEach(i => { deltas[i] = 2; });
+    R.order.forEach(id => { if (!ids.includes(id) && voterOk(id)) deltas[id] += 1; });
   } else {
     outcome = 'painters'; reason = 'caught';
-    R.order.forEach(id => { if (id !== imp) deltas[id] += voterOk(id) ? 2 : 1; });
+    R.order.forEach(id => { if (!ids.includes(id)) deltas[id] += voterOk(id) ? 2 : 1; });
   }
   for (const [id, d] of Object.entries(deltas)) { const p = byId(room, id); if (p) p.score += d; }
-  R.result = { outcome, reason, impostorId: imp, word: R.word, guess: guess || '', guessRight: !!guessRight, deltas };
+  R.result = { outcome, reason, impostorId: imp, impostorIds: ids, word: R.word, guess: guess || '', guessRight: !!guessRight, deltas };
   room.phase = 'result'; setTimer(room, 0);
+  room.endNow = !!endReached(room);
+  if (room.endNow) setTimer(room, 30000, () => goFinal(room));
   broadcast(room);
 }
 
@@ -288,9 +308,10 @@ function checkProgress(room) {
   const R = room.round; if (!R) return;
   const live = R.order.filter(id => { const p = byId(room, id); return p && p.connected; });
   if (room.phase === 'roles' && live.every(id => R.seen.has(id))) startDraw(room);
+  else if ((room.phase === 'draw' || room.phase === 'discuss') && live.length && R.skip.size > live.length / 2 && [...R.skip].filter(i => live.includes(i)).length > live.length / 2) { if (room.phase === 'draw') commitLive(room); startVote(room); }
   else if (room.phase === 'discuss' && live.length && live.every(id => R.ready.has(id))) startVote(room);
   else if (room.phase === 'vote' && live.length && live.every(id => R.votes[id])) tally(room);
-  else if (room.phase === 'guess') { const p = byId(room, R.impostorId); if (!p || !p.connected) finishRound(room, false, ''); }
+  else if (room.phase === 'guess') { const p = byId(room, R.reveal && R.reveal.accusedId); if (!p || !p.connected) finishRound(room, false, ''); }
 }
 
 function onDisconnect(room, p) {
@@ -298,6 +319,7 @@ function onDisconnect(room, p) {
     const nh = connected(room)[0]; if (nh) room.hostId = nh.id;
   }
   p.voice = false;
+  if (room.phase !== 'lobby') emit(room, { t: 'toast', msg: '📴 ' + p.name + ' انقطع اتصاله' }, p.id);
   const R = room.round;
   if (R && ['roles', 'draw', 'discuss', 'vote', 'reveal', 'guess'].includes(room.phase)) {
     const live = R.order.filter(id => { const q = byId(room, id); return q && q.connected; });
@@ -352,6 +374,14 @@ function handle(conn, m) {
       if ([1, 2, 3].includes(m.strokes)) s.strokes = m.strokes;
       if ([15, 20, 30, 45].includes(m.turnTime)) s.turnTime = m.turnTime;
       if ([30, 60, 90, 120].includes(m.discussTime)) s.discussTime = m.discussTime;
+      if (['rounds', 'points', 'time', 'open'].includes(m.endMode)) s.endMode = m.endMode;
+      if ([3, 5, 10, 15].includes(m.endRounds)) s.endRounds = m.endRounds;
+      if ([10, 15, 20, 30].includes(m.endPoints)) s.endPoints = m.endPoints;
+      if ([10, 20, 30, 45].includes(m.endMinutes)) s.endMinutes = m.endMinutes;
+      if ([1, 2].includes(m.impostors)) s.impostors = m.impostors;
+      if (['off', 'mix', 'only'].includes(m.customMode)) s.customMode = m.customMode;
+      if (Array.isArray(m.customWords)) s.customWords = [...new Set(m.customWords.map(w => clean(w, 24)).filter(Boolean))].slice(0, 60);
+      if (s.customMode !== 'off' && !s.customWords.length) s.customMode = 'off';
       if (Array.isArray(m.cats)) {
         const ids = m.cats.filter(id => Words.CATEGORIES.some(c => c.id === id));
         if (ids.length) s.cats = ids;
@@ -376,21 +406,22 @@ function handle(conn, m) {
     case 'start': {
       if (!isHost || room.phase !== 'lobby') return;
       room.players.forEach(p => { p.score = p.score; });
-      const e = startRound(room); if (e) err(conn, e); return;
+      const e = startRound(room); if (e) err(conn, e); else if (!room.startedAt) room.startedAt = Date.now(); return;
     }
     case 'next': {
       if (!isHost || room.phase !== 'result') return;
       // أزل المنسحبين طويلًا
       room.players = room.players.filter(p => p.connected || Date.now() - p.lastSeen < 120000);
+      if (room.endNow) return goFinal(room);
       const e = startRound(room); if (e) { backToLobby(room, e); } return;
     }
     case 'endgame': {
       if (!isHost || room.phase !== 'result') return;
-      room.phase = 'final'; setTimer(room, 0); return broadcast(room);
+      return goFinal(room);
     }
     case 'again': {
       if (!isHost || room.phase !== 'final') return;
-      room.players.forEach(p => { p.score = 0; }); room.impostorDone = []; room.roundNo = 0; room.used.clear();
+      room.players.forEach(p => { p.score = 0; }); room.impostorDone = []; room.roundNo = 0; room.used.clear(); room.startedAt = 0; room.endNow = false;
       return backToLobby(room);
     }
     case 'leave': {
@@ -430,6 +461,11 @@ function handle(conn, m) {
       emit(room, { t: 'de', p: me.id, stroke: st });
       return nextTurn(room);
     }
+    case 'skip': {
+      if (!['draw', 'discuss'].includes(room.phase) || !R.order.includes(me.id)) return;
+      if (R.skip.has(me.id)) R.skip.delete(me.id); else R.skip.add(me.id);
+      broadcast(room); return checkProgress(room);
+    }
     case 'ready': {
       if (room.phase !== 'discuss' || !R.order.includes(me.id)) return;
       if (R.ready.has(me.id)) R.ready.delete(me.id); else R.ready.add(me.id);
@@ -441,7 +477,7 @@ function handle(conn, m) {
       R.votes[me.id] = m.target; broadcast(room); return checkProgress(room);
     }
     case 'guess': {
-      if (room.phase !== 'guess' || me.id !== R.impostorId) return;
+      if (room.phase !== 'guess' || !R.reveal || me.id !== R.reveal.accusedId) return;
       const g = clean(m.text, 40); const ok = Words.matches(g, R.aliases);
       return finishRound(room, ok, g);
     }

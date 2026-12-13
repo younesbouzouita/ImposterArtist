@@ -120,6 +120,7 @@
       <div class="secret" id="secretPill"></div>
       <div class="slot board-slot" id="slot-draw"></div>
       <div class="orderStrip" id="orderStrip"></div>
+      <button class="btn sm ghost skipBtn" hidden></button>
       <div class="silence">🤐 الصمت — الكلام ممنوع أثناء الرسم</div>
     </section>
 
@@ -132,6 +133,7 @@
       <div class="miniChat" id="miniChat"></div>
       <div class="actions">
         <button class="btn big green" id="btnReady">أنا جاهز للتصويت</button>
+        <button class="btn ghost skipBtn" hidden></button>
       </div>
     </section>
 
@@ -199,6 +201,14 @@
     </div>
   </div>
 
+  <div id="cwModal" class="modal" hidden>
+    <div class="mbox">
+      <h3>كلماتي الخاصة</h3>
+      <p class="note" style="margin:0">اكتب كلمة في كل سطر (حتى 60 كلمة). يمكنك استعمالها وحدها أو مع كلمات اللعبة.</p>
+      <textarea id="cwText" rows="7" maxlength="1500" placeholder="مثال:&#10;لمجة&#10;شاي بالنعناع"></textarea>
+      <div class="row c"><button class="btn big" id="cwSave">حفظ</button><button class="btn ghost" id="cwCancel">إلغاء</button></div>
+    </div>
+  </div>
   <div id="profModal" class="modal" hidden>
     <div class="mbox">
       <h3>اسمي وشخصيتي</h3>
