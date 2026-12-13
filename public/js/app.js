@@ -698,6 +698,10 @@ function runIntro() {
   $('#introBtn').onclick = () => { Snd.init(); Snd.startAmbient(); Snd.play('chime', { vol: .5 }); $('#intro').classList.add('out'); setTimeout(() => { $('#intro').hidden = true; }, 800); };
 }
 function init() {
+  (function(){var b=document.getElementById('rotLock');if(!b)return;
+   b.addEventListener('click',async function(){try{var d=document.documentElement;if(d.requestFullscreen&&!document.fullscreenElement)await d.requestFullscreen();}catch(e){}
+    try{await screen.orientation.lock('landscape');}catch(e){toast('فعّل «تدوير الشاشة» من إعدادات الهاتف السريعة، أو ثبّت اللعبة كتطبيق');}});})();
+
   document.addEventListener('click', e => {
     if (e.target.closest('.skipBtn')) send({ t: 'skip' });
     if (e.target.closest('#btnCW')) { $('#cwText').value = (S.settings.customWords || []).join('\n'); $('#cwModal').hidden = false; }
